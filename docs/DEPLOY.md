@@ -65,7 +65,7 @@ MAX_TOKENS 32768.
 ```bash
 bash ~/dsv41-download.sh          # checkpoint step: no xet, 1.5 GB cgroup, MemAvailable guard
 ```
-Checkpoint (~203 GB): 64 files, no xet needed. **Engram step (shards 47/48, ~101.5 GB
+Checkpoint (196 GiB): 64 files, no xet needed. **Engram step (shards 47/48, ~101.5 GB
 each) needs xet** — re-run just that step with xet enabled (hf_xet 1.8.2 is installed).
 **Use `$HF_CACHE/hub` as `--cache-dir`** (the kit verifies both shards by sha256 there;
 a bare `$HF_CACHE` writes a stray layout and drops shard 47 — see ENGINEERING-NOTE
@@ -87,10 +87,11 @@ must show **both** `model-00047-*` and `model-00048-*` as non-dangling symlinks.
 ### 4. NFS export to the worker (head, sudo, before cutover)
 ```bash
 sudo apt install -y nfs-kernel-server
-echo "/home/owendai/.cache/hf-dsv41 10.100.24.1(ro,no_subtree_check)" | sudo tee -a /etc/exports
+echo "/home/owendai/.cache/hf-dsv41 10.100.24.1(ro,no_subtree_check,all_squash,anonuid=1000,anongid=1000)" | sudo tee -a /etc/exports
 sudo exportfs -ra && sudo exportfs -v
-sudo systemctl disable localllm-deepseek-pair.service   # stop V4 boot persistence
 ```
+`all_squash,anonuid=1000,anongid=1000` is required: head `~` is `drwxr-x---` and
+`~/.cache` is `drwx------`, so the worker cannot traverse them without it.
 
 ### 5. Dry run (head)
 ```bash
@@ -100,10 +101,12 @@ Must show: both rails ACTIVE, GID 3, rendezvous `10.100.24.2:29620`, 0 warnings.
 
 ### 6. Cutover (HUMAN go-ahead; V4 goes down)
 ```bash
-cd ~/DeepSeek-v4-Flash-DSpark-2x-DGX-Spark
-/usr/bin/env bash ./stop-deepseek-v4-flash-dspark.sh </dev/null
+sudo systemctl stop localllm-deepseek-pair.service
+sudo systemctl disable localllm-deepseek-pair.service
 ```
-Confirm container absent on both ranks and :8888 clear. Then:
+Confirm container absent on both ranks and :8888 clear. Then start the engine
+**with the key off first** — `validate.py` sends no API key and would 401 against a
+keyed server. In the kit's `scripts/local.sh` set `API_KEY=0`, then:
 ```bash
 cd ~/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks
 export PATH=$HOME/.local/bin:$PATH
@@ -116,32 +119,39 @@ the memguard log.
 ```bash
 cd ~/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks
 python3 tools/validate.py http://127.0.0.1:8888 --model DeepSeek-V4.1-Flash-1017
-API_URL=http://127.0.0.1:8888 python3 tools/toolcheck.py    # key: ~/.local/state/dsv41-tensorfold/api-key
+API_URL=http://127.0.0.1:8888 python3 tools/toolcheck.py
 ```
+Then turn the key on: set `API_KEY=1` in `scripts/local.sh` and `./stop.sh && ./start.sh`
+again. The key file `~/.local/state/dsv41-tensorfold/api-key` (mode 600) is generated
+by the first start; `toolcheck.py`/`client.py` read it automatically, `validate.py` does
+not send keys (hence the API_KEY=0 first pass). Never print the key.
 
-### 8. Mac side (Codex + DSH)
+### 8. Mac side (Codex + DSH) — after the server is up
 ```bash
-security add-generic-password -a "$USER" -s localllm-dsv41-api-key -w   # type key at prompt
-pip install codex-relay
+# close the old V4 tunnel holding port 18888 first:
+lsof -nP -iTCP:18888 -sTCP:LISTEN          # then kill that ssh pid
+brew install pipx && pipx install codex-relay   # plain pip install hits PEP 668
+# copy the key from the head, then store it:
+security add-generic-password -a "$USER" -s localllm-dsv41-api-key -w
 ./scripts/codex-v41.sh                       # tunnel :18890 + relay :18888, leave attached
-cp config/codex-dsv41.config.toml.example ~/.codex/dsv41.config.toml
+cp config/codex-dsv41.config.toml.example ~/.codex/dsv41.config.toml   # from this folder
 codex --profile dsv41                        # smoke-test in a scratch repo
 ```
 Smoke test must confirm: tool calls work, reasoning/thinking passes through the relay,
 streaming works.
 
-### 9. DSH wiring (when needed)
+### 9. DSH wiring (test first)
 DSH's `spark` provider in `~/.dsh/profiles/desktop/cordis.patch.yml` keeps
-`baseURL http://127.0.0.1:18888/v1` (codex-relay). Change the model entry:
+`baseURL http://127.0.0.1:18888/v1` (codex-relay). **Test before changing anything**:
+the relay holds the TensorFold key, so DSH's `DSPARK_API_KEY` may not matter at all.
+If the model entry must change:
 - model id **`DeepSeek-V4.1-Flash-1017`**, `contextWindow 1048576`, input `[text, image]`
-- apiKeyEnv → the TensorFold key (store in `~/.dsh/.credentials.yaml`, e.g.
-  `DSPARK_API_KEY` re-pointed or a new env key) — **only after V4 is stopped**; while
-  V4 serves, keep the old `deepseek-v4-flash-vision-exp` entry.
+- while V4 serves, keep the old `deepseek-v4-flash-vision-exp` entry.
 
 ### 10. Rollback drill
 ```bash
 cd ~/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks && ./stop.sh
-cd ~/DeepSeek-v4-Flash-DSpark-2x-DGX-Spark && ./start-deepseek-v4-flash-dspark.sh
-sudo systemctl enable localllm-deepseek-pair.service
+sudo systemctl enable --now localllm-deepseek-pair.service   # V4 back up
+# Mac: close the V4.1 tunnel/relay, reopen the V4 tunnel on 18888
 ~/bin/dspark-health          # must return VERDICT=HEALTHY
 ```

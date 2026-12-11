@@ -68,6 +68,8 @@ Codex itself: `codex --profile dsv41` (config `~/.codex/dsv41.config.toml`).
 | `hf download` "file too large" | >5 GB shard without xet | re-run with xet enabled (hf_xet installed); see DEPLOY.md step 3 |
 | Guard stops download | MemAvailable <4 GiB for 30 s | re-run `~/dsv41-download.sh`; it resumes |
 | Relay 401 | key mismatch | re-store TensorFold key: `security add-generic-password -a "$USER" -s localllm-dsv41-api-key -w` |
+| `validate.py` all 401 | validate.py sends no API key | it must run against an `API_KEY=0` server (or use toolcheck + curl with the key) — see DEPLOY.md step 7 |
+| `codex-v41.sh` refuses to start | old V4 tunnel holds :18888 | `lsof -nP -iTCP:18888 -sTCP:LISTEN`, kill that ssh pid, re-run |
 | Codex connects but no tools/reasoning | relay dropping fields | check relay version (`pip install -U codex-relay`); verify thinking in smoke test |
 | Worker container missing | NFS mount or fabric issue | check `exportfs -v` on head, `showmount -e 10.100.24.2` on worker |
 | Slow prefill / timeouts | clock ceilings diverged | `nvidia-smi -lgc 0,2200` on both; preflight compares max clocks |
@@ -78,8 +80,8 @@ Codex itself: `codex --profile dsv41` (config `~/.codex/dsv41.config.toml`).
 ssh -i ~/.ssh/dgx_spark_ed25519 owendai@192.168.1.21 \
   'cd ~/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks && ./stop.sh'
 ssh -i ~/.ssh/dgx_spark_ed25519 owendai@192.168.1.21 \
-  'cd ~/DeepSeek-v4-Flash-DSpark-2x-DGX-Spark && ./start-deepseek-v4-flash-dspark.sh'
-ssh -i ~/.ssh/dgx_spark_ed25519 owendai@192.168.1.21 'sudo systemctl enable localllm-deepseek-pair.service'
+  'sudo systemctl enable --now localllm-deepseek-pair.service'
+# Mac: close the V4.1 tunnel/relay, reopen the V4 tunnel on 18888
 ~/bin/dspark-health      # expect VERDICT=HEALTHY
 ```
 Then restore the DSH `spark` provider entry to `deepseek-v4-flash-vision-exp`

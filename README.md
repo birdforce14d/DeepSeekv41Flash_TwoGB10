@@ -62,8 +62,11 @@ own user-owned cache and V4's cache is left untouched. The kit's `NFS_PATH` foll
 export line (HUMAN, sudo, before cutover) must be:
 
 ```
-/home/owendai/.cache/hf-dsv41 10.100.24.1(ro,no_subtree_check)
+/home/owendai/.cache/hf-dsv41 10.100.24.1(ro,no_subtree_check,all_squash,anonuid=1000,anongid=1000)
 ```
+
+(`all_squash` + anonuid/anongid are required: the head's `~` is `drwxr-x---` and
+`~/.cache` is `drwx------`, so the worker cannot traverse them otherwise.)
 
 then `sudo exportfs -ra` (and `sudo apt install nfs-kernel-server` first; nfs-server is inactive today).
 
@@ -82,7 +85,7 @@ Head ~505 GB + ~25 GB image; worker ~310 GB + image. `preflight.sh` checks this.
 ## Hand-off (updated 2026-12-12 00:35 AEDT)
 
 ### Current state
-- **Downloads COMPLETE on head.** Checkpoint: 64/64 files (~203 GiB). Engram tables:
+- **Downloads COMPLETE on head.** Checkpoint: 64/64 files (196 GiB). Engram tables:
   both shards 47/48 verified (sha256 `76a05106…` / `9dc51433…`) in
   `~/.cache/hf-dsv41/hub/models--deepseek-ai--DeepSeek-V4.1-Flash-1017/snapshots/1bae0e10…`.
   Cache total 393 GiB, clean layout (`hub/` + `xet/` only; stray wrong-path dirs removed).
@@ -97,27 +100,40 @@ Head ~505 GB + ~25 GB image; worker ~310 GB + image. `preflight.sh` checks this.
 - Repo: https://github.com/birdforce14d/DeepSeekv41Flash_TwoGB10 (main, synced).
 - Mac host crashed 2026-12-12 ~00:10 AEDT; head unaffected (download ran on head via nohup).
 
-### Next steps (all remaining work)
-1. [HUMAN, sudo, head] NFS export + persistence off:
+### Next steps (all remaining work; reviewed against live state 2026-12-12 00:40 AEDT)
+1. [HUMAN, sudo, head] NFS export (worker can't traverse `~` / `~/.cache` — hence the
+   squash options) :
    `sudo apt install -y nfs-kernel-server`;
-   `echo "/home/owendai/.cache/hf-dsv41 10.100.24.1(ro,no_subtree_check)" | sudo tee -a /etc/exports`;
-   `sudo exportfs -ra && sudo exportfs -v`;
-   `sudo systemctl disable localllm-deepseek-pair.service`.
-2. [HUMAN go-ahead] Stop V4 with the paired helper only:
-   `cd ~/DeepSeek-v4-Flash-DSpark-2x-DGX-Spark && /usr/bin/env bash ./stop-deepseek-v4-flash-dspark.sh </dev/null`;
+   `echo "/home/owendai/.cache/hf-dsv41 10.100.24.1(ro,no_subtree_check,all_squash,anonuid=1000,anongid=1000)" | sudo tee -a /etc/exports`;
+   `sudo exportfs -ra && sudo exportfs -v`.
+2. [HUMAN go-ahead] Stop + disable V4:
+   `sudo systemctl stop localllm-deepseek-pair.service && sudo systemctl disable localllm-deepseek-pair.service`;
    confirm container absent on both ranks and :8888 clear.
-3. In the kit (PATH=$HOME/.local/bin:$PATH): `./start.sh` (runs prepare.sh: image build,
-   kernel kit, rank-0 weight file, NFS volume, worker Engram + rank-1 weight file —
-   the weight/engram copies to the worker come from the NFS volume, no re-download).
-   Require "is now LIVE! on port 8888"; check both containers dsv41-1017-exl3-tf and memguard log.
-4. Validate: `python3 tools/validate.py http://127.0.0.1:8888 --model DeepSeek-V4.1-Flash-1017`
-   and `API_URL=http://127.0.0.1:8888 python3 tools/toolcheck.py` (key from
-   ~/.local/state/dsv41-tensorfold/api-key; never print it).
-5. Mac: store key in Keychain service `localllm-dsv41-api-key`, `pip install codex-relay`,
-   run scripts/codex-v41.sh, install config/codex-dsv41.config.toml.example as
-   ~/.codex/dsv41.config.toml, smoke-test Codex in a scratch repo (check tool calls and
-   reasoning pass through the relay).
-6. DSH: point the `spark` provider in ~/.dsh/profiles/desktop/cordis.patch.yml at model
-   `DeepSeek-V4.1-Flash-1017` (baseURL unchanged) — after step 2 only.
-7. Rollback: kit `./stop.sh`, then V4 `start-deepseek-v4-flash-dspark.sh`, re-enable
-   persistence unit, run ~/bin/dspark-health.
+3. Start the engine **with the key off first** — `validate.py` sends no API key, so it
+   would 401 against a keyed server. In `scripts/local.sh` set `API_KEY=0`, then:
+   `cd ~/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks && export PATH=$HOME/.local/bin:$PATH && ./start.sh`
+   (image build + worker copies via NFS; require "is now LIVE! on port 8888").
+   Validate: `python3 tools/validate.py http://127.0.0.1:8888 --model DeepSeek-V4.1-Flash-1017`
+   and `API_URL=http://127.0.0.1:8888 python3 tools/toolcheck.py`.
+   Then set `API_KEY=1` in `scripts/local.sh` and `./stop.sh && ./start.sh` again
+   (the key file `~/.local/state/dsv41-tensorfold/api-key` is generated on first start; never print it).
+4. Mac — Codex bridge (after the server is up; the key file only exists then):
+   close the old V4 tunnel that holds port 18888 (ssh pid from `lsof -nP -iTCP:18888 -sTCP:LISTEN`),
+   `brew install pipx && pipx install codex-relay` (plain `pip install` is blocked by PEP 668),
+   `security add-generic-password -a "$USER" -s localllm-dsv41-api-key -w` with the key copied
+   from the head's `~/.local/state/dsv41-tensorfold/api-key`,
+   `cp config/codex-dsv41.config.toml.example ~/.codex/dsv41.config.toml` (from this folder),
+   `./scripts/codex-v41.sh`, then `codex --profile dsv41` smoke test (tool calls + reasoning through the relay).
+5. DSH: test the `spark` provider against the relay **before** changing anything — the relay
+   holds the TensorFold key, so DSH's `DSPARK_API_KEY` may not matter. Only if the model
+   name must change: `spark` provider model → `DeepSeek-V4.1-Flash-1017`, contextWindow
+   1048576, baseURL unchanged (`127.0.0.1:18888/v1`).
+6. Rollback: kit `./stop.sh`, then V4 `sudo systemctl enable --now localllm-deepseek-pair.service`
+   (or `start-deepseek-v4-flash-dspark.sh`), reopen the V4 tunnel on 18888, run ~/bin/dspark-health.
+
+### Corrections from Owen's review (2026-12-12)
+- Checkpoint is **196 GiB** (du shows 203G with block overhead).
+- `~/dsv41-download.log` still ends with the old engram failure line; the successful
+  engram run is `~/dsv41-engram-fix.log` (ends `ENGRAM-HUB-DONE rc=0`).
+- The 8 leftover `.incomplete` files (7.25 GB) on the head were deleted 00:42 AEDT;
+  cache is clean `hub/` + `xet/` only.

@@ -53,6 +53,7 @@ serving model behind Codex, DSH, and any agent work on the Sparks.
 | 23:47 | **Cache-layout bug found and fix started**: shard 47 missing. Re-download of both shards into `HF_CACHE/hub` running (`~/dsv41-engram-fix.log`, ends `ENGRAM-HUB-DONE`). |
 | 00:10 | Mac host crashed (Spark unaffected — download ran head-side via nohup; both shards survived at ~71%). |
 | 00:29 | **Engram fix COMPLETE rc=0**: both shards in `HF_CACHE/hub`, shard 47 sha256 `76a05106…` verified. Stray wrong-path dirs (~95 GB) removed; cache = 393 GiB clean (`hub/` + `xet/`). Head disk 2.7 TB free. |
+| 00:40 | **Owen's review of the hand-off note** (verified against head + Mac, nothing changed): 8 corrections folded into README/DEPLOY/ADMIN — validate.py sends no key (start with `API_KEY=0` first); the old V4 tunnel holds Mac :18888 (close it before codex-v41.sh); `pipx install codex-relay` not plain pip (PEP 668); Keychain step only after the first start generates the key file; V4 stop via `systemctl stop` + disable; NFS export needs `all_squash,anonuid=1000,anongid=1000` (`~` is `drwxr-x---`, `~/.cache` is `drwx------`); DSH key change is test-first (relay holds the key); checkpoint is 196 GiB; successful engram run logged in `~/dsv41-engram-fix.log`. The 8 leftover `.incomplete` files (7.25 GB) deleted 00:42. |
 
 ## Finding 1: engram shards need xet (resolved)
 
