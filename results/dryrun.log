@@ -1,0 +1,21 @@
+
+
+  Mia's TensorFold Start Script
+  Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw · 2 x DGX Spark · 4 at once · 1048576-token window · EXL3 2.9 bpw · port 8888
+
+[start.sh] DRY_RUN=1: printing the docker commands; nothing is stopped, started or prepared
+[1/5] Setup: image, checkpoint, Engram's tables, weight files and kit; the worker's NFS volume and disk
+[start.sh] DRY_RUN: scripts/prepare.sh would run now (not ready yet)
+[2/5] Checks: link, previous server, port, memory
+[start.sh] Rail roceP2p1s0f1 <-> roceP2p1s0f1: 10.100.25.2 <-> 10.100.25.1 reaches the peer (MTU 1500): used
+[start.sh] Link: rendezvous 10.100.24.2:29620
+[start.sh]   rank 0 (this node): RoCE rocep1s0f1,roceP2p1s0f1 (GID 3)
+[start.sh]   rank 1 (owendai@10.100.24.1): RoCE rocep1s0f1,roceP2p1s0f1 (GID 3), NFS from 10.100.24.2
+[start.sh] DRY_RUN: API_KEY=1: the key would be read from /home/owendai/.local/state/dsv41-tensorfold/api-key (created, mode 600, when missing)
+[3/5] Launch: container dsv41-1017-exl3-tf, rank 1 on the worker, then rank 0 here
+[dry-run] rank 1 on owendai@10.100.24.1:
+  mkdir -p $HOME/.cache/dsv41-tensorfold && docker run -d --name dsv41-1017-exl3-tf --label tf.recipe.ablit=0 --label tf.recipe.port=off --gpus all --ipc=host --network host --ulimit memlock=-1 --ulimit stack=67108864 --cap-add IPC_LOCK --device /dev/infiniband --log-driver json-file --log-opt max-size=100m --log-opt max-file=3 -v dsv41-1017-exl3-hf:/hf:ro -v $HOME/.cache/dsv41-tensorfold/engram-1bae0e10:/engram:ro -v $HOME/.cache/dsv41-tensorfold/rank-cache-45ee5d0f:/rank-cache:ro -e TF_DS_REPLAY_FLOOR=1 -e TF_DS_STREAMS=4 -e TF_RDMA_IDLE_S=2 -e TF_RDMA_NAP_US=500 -e HF_HUB_OFFLINE=1 -e TF_DS_PREFILL_INTERLEAVE_MS=250 -e TF_RDMA_GID_INDEX=3  -e NCCL_SOCKET_IFNAME=enp1s0f1np1 -e NCCL_IB_HCA=rocep1s0f1,roceP2p1s0f1 -e NCCL_IB_GID_INDEX=3 tensorfold-dsv41:exl3-tp2-8a98ae503d85 tf-dsv41-lanes /hf/hub/models--Mia-AiLab--DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw/snapshots/45ee5d0fd106c94a3d77f721e09cbb2f50e5a16b /rank-cache 1 2 10.100.24.2 29620 /hf/tensorfold-dsv41/kit-abe07c7d/kit --engram /engram --token-map /hf/tensorfold-dsv41/45ee5d0f/dsv41_token_map.json --pool 1048576 --streams 4 --drafts 1 --graphs 1 --side 1 --prefetch 1 --aio 1 --graph-cap 128 --rdma rocep1s0f1,roceP2p1s0f1
+[dry-run] rank 0 here:
+  docker run -d --name dsv41-1017-exl3-tf --label tf.recipe.ablit=0 --label tf.recipe.port=off --gpus all --ipc=host --network host --ulimit memlock=-1 --ulimit stack=67108864 --cap-add IPC_LOCK --device /dev/infiniband --log-driver json-file --log-opt max-size=100m --log-opt max-file=3 -v /home/owendai/.cache/hf-dsv41:/hf:ro -v /home/owendai/.local/state/dsv41-tensorfold/api-key:/run/secrets/tensorfold-api-key:ro -e TF_TP_WORLD=2 -e TF_TP_MASTER=10.100.24.2 -e TF_TP_PORT=29620 -e TF_DS_RANK_CACHE=/hf/tensorfold-dsv41/45ee5d0f/rank-cache -e TF_DS_KIT=/hf/tensorfold-dsv41/kit-abe07c7d/kit -e TENSORFOLD_CUDA_KERNELS=/hf/tensorfold-dsv41/kit-abe07c7d/kit/aot -e TF_DS_ENGRAM=/hf/hub/models--deepseek-ai--DeepSeek-V4.1-Flash-1017/snapshots/1bae0e1088993b9b82de08f59de5be5a34e42170 -e TF_DS_TOKEN_MAP=/hf/tensorfold-dsv41/45ee5d0f/dsv41_token_map.json -e TF_DS_GRAPHS=1 -e TF_DS_GRAPH_CAP=128 -e TF_DS_HC_SIDE=1 -e TF_DS_L2_PREFETCH=1 -e TF_DS_ENGRAM_AIO=1 -e TF_RDMA_GID_INDEX=3 -e TF_RDMA_DEVICES=rocep1s0f1\,roceP2p1s0f1 -e TF_DS_REPLAY_FLOOR=1 -e TF_DS_STREAMS=4 -e TF_RDMA_IDLE_S=2 -e TF_RDMA_NAP_US=500 -e HF_HUB_OFFLINE=1 -e TF_DS_PREFILL_INTERLEAVE_MS=250 -e NCCL_SOCKET_IFNAME=enp1s0f1np1 -e NCCL_IB_HCA=rocep1s0f1\,roceP2p1s0f1 -e NCCL_IB_GID_INDEX=3 tensorfold-dsv41:exl3-tp2-8a98ae503d85 tensorfold-native serve /hf/tensorfold-dsv41/45ee5d0f/model --backend cuda --host 127.0.0.1 --port 8888 --name DeepSeek-V4.1-Flash-1017 --context 1048576 --parallel 4 --max-tokens 32768 --temperature 1.0 --top-p 0.95 --top-k 20 --thinking --api-key-file /run/secrets/tensorfold-api-key 
+start.sh exit=0
+config: HF_CACHE=/home/owendai/.cache/hf-dsv41 NFS_PATH=/home/owendai/.cache/hf-dsv41

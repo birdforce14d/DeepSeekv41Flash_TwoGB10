@@ -1,0 +1,31 @@
+# ~/.codex/dsv41.config.toml  ->  codex --profile dsv41   (run scripts/codex-v41.sh first)
+model = "DeepSeek-V4.1-Flash-1017"
+model_provider = "dsv41"
+model_context_window = 1048576
+model_auto_compact_token_limit = 786432
+model_reasoning_effort = "low"
+model_reasoning_summary = "none"
+tool_output_token_limit = 16000
+web_search = "disabled"
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+allow_login_shell = false
+check_for_update_on_startup = false
+
+[model_providers.dsv41]
+name = "Two-node DGX Spark V4.1 (TensorFold via codex-relay)"
+base_url = "http://127.0.0.1:18888/v1"
+# codex-relay holds the upstream key; Codex itself needs none for the local relay.
+wire_api = "responses"
+requires_openai_auth = false
+request_max_retries = 2
+stream_max_retries = 2
+stream_idle_timeout_ms = 1800000
+supports_websockets = false
+
+[sandbox_workspace_write]
+network_access = false
+
+[shell_environment_policy]
+inherit = "all"
+ignore_default_excludes = false

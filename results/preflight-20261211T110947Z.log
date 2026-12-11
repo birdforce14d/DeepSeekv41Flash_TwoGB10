@@ -1,0 +1,9 @@
+scripts/preflight.sh: line 37: declare: -A: invalid option
+declare: usage: declare [-afFirtx] [-p] [name[=value] ...]
+V4.1 FLASH PREFLIGHT  2026-12-11T11:09:47Z
+
+FAIL  ssh 192.168.1.21             exit 255
+FAIL  ssh 192.168.1.22             exit 255
+scripts/preflight.sh: line 51: declare: -n: invalid option
+declare: usage: declare [-afFirtx] [-p] [name[=value] ...]
+scripts/preflight.sh: line 52: host: unbound variable

@@ -1,0 +1,30 @@
+V4.1 FLASH PREFLIGHT  2026-12-11T11:11:57Z
+
+PASS  ssh 192.168.1.21             reachable
+PASS  ssh 192.168.1.22             reachable
+INFO  spark-de8b kernel/driver     6.17.0-1032-nvidia / 580.173.02
+PASS  spark-de8b disk free         3158 GB >= 560 GB
+PASS  spark-de8b docker            29.2.1
+PASS  spark-de8b nvidia container gpu ctk=/usr/bin/nvidia-ctk gpu_containers=1
+PASS  spark-de8b RoCE              rocep1s0f0:DOWN:40 rocep1s0f1:ACTIVE:200 roceP2p1s0f0:DOWN:40 roceP2p1s0f1:ACTIVE:200 
+INFO  spark-de8b mem available     7.1 GiB (V4 running uses ~80 GiB; kit needs >=109 GiB free to start)
+INFO  spark-de8b gpu max clock     3003 MHz
+INFO  spark-de8b containers        deepseek-v4-flash-vllm-dspark-1:Up 4 weeks (healthy) 
+INFO  spark-de8b boot target       graphical.target
+INFO  spark-de8b persistence unit  enabled
+INFO  spark-de8b listen :8888      127.0.0.1:8888 
+FAIL  spark-de8b hf cli            missing (pip install -U huggingface_hub)
+INFO  spark-9964 kernel/driver     6.17.0-1032-nvidia / 580.173.02
+PASS  spark-9964 disk free         3341 GB >= 360 GB
+PASS  spark-9964 docker            29.2.1
+PASS  spark-9964 nvidia container gpu ctk=/usr/bin/nvidia-ctk gpu_containers=1
+PASS  spark-9964 RoCE              rocep1s0f0:DOWN:40 rocep1s0f1:ACTIVE:200 roceP2p1s0f0:DOWN:40 roceP2p1s0f1:ACTIVE:200 
+INFO  spark-9964 mem available     8.4 GiB (V4 running uses ~80 GiB; kit needs >=109 GiB free to start)
+INFO  spark-9964 gpu max clock     3003 MHz
+INFO  spark-9964 containers        deepseek-v4-flash-vllm-dspark-1:Up 4 weeks (healthy) 
+INFO  spark-9964 boot target       graphical.target
+PASS  driver match                 580.173.02
+PASS  gpu clock match              3003
+
+FAILURES=1
+PRECONDITIONS=fail

@@ -1,0 +1,89 @@
+# Engineering note — DeepSeek V4.1 Flash 1017 on 2× DGX Spark (TensorFold TP2)
+
+Trail record: how this deployment was decided, what was tried, what worked, and what to
+watch. Companion docs: [DEPLOY.md](DEPLOY.md) (reproduce from scratch),
+[ADMIN.md](ADMIN.md) (daily maintenance).
+
+## Purpose
+
+This cluster is the **main force as deployment agent** for the workspace: building
+software, testing, and design. V4.1 Flash 1017 replaces V4 Flash Vision-Exp as the
+serving model behind Codex, DSH, and any agent work on the Sparks.
+
+## Decision trail (2026-12-11)
+
+1. **Candidate quants were compared before settling** (all on HF, measured by shard sums):
+   - `unsloth/DeepSeek-V4.1-Flash-1017-GGUF`: UD-IQ1_S 233 GB, UD-IQ1_M 250.4 GB,
+     UD-Q2_K_XL 334.8 GB … — every byte resident (engram table embedded), needs the
+     Unsloth llama.cpp fork (deepseek41 not upstream). Rejected for the cluster path:
+     no validated multi-node TP story, 233 GB resident leaves thin KV headroom.
+   - `ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF` (+ `-Coder-`): engram table
+     stays on disk (memory-mapped), backbone 72.1–155.2 GB. Coder is expert-pruned for
+     code/agentic (LCB v6 88.57, SWE-bench 77.0). Kept as the fallback/second lane.
+   - **Chosen:** `Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw` @ `45ee5d0f`
+     (~196 GiB, ~105 GiB/node) served by **TensorFold native TP2** via the MiaAI-Lab kit
+     @ `c7f2b851`. Chosen because it is the kit-validated path with published evidence:
+     reference run `tonyd2wild/DeepSeek-V4.1-Flash-TP2-and-TP4-DGX-Sparks`
+     `runs/2026-10-18-1017-tensorfold-tp2` — 73.1 tok/s C1, 106/135.8 tok/s C2/C4,
+     27.1 s load, 1M-token needle found, 69-scenario eval 97.1, tool eval 97.1.
+2. **Pins (all fixed 2026-12-11):** checkpoint `45ee5d0f`, Engram tables
+   `deepseek-ai/DeepSeek-V4.1-Flash-1017` @ `1bae0e10`, kit `c7f2b851`,
+   engine `TF_REF fbbc9713`, container `nvcr.io/nvidia/pytorch:26.07` (built locally —
+   no published image at these pins; build happens at cutover after V4 stops).
+3. **Topology:** rank 0 head `spark-de8b` (192.168.1.21 / fabric 10.100.24.2),
+   rank 1 worker `spark-9964` (192.168.1.22 / fabric 10.100.24.1), dual 200G RoCE rails
+   `rocep1s0f1` + `roceP2p1s0f1`, GID index 3. Engine binds head loopback :8888 with
+   API key; Mac reaches it through codex-relay (:18888, Responses→Chat) + SSH tunnel
+   (:18890).
+4. **Rollback stays hot:** V4 vLLM stack (`~/DeepSeek-v4-Flash-DSpark-2x-DGX-Spark`,
+   unit `localllm-deepseek-pair.service`) untouched until the user picks cutover time.
+   V4 and V4.1 cannot run together (kit gate `MIN_AVAIL_GIB=112` per Spark).
+
+## What was done (timeline, 2026-12-11 UTC)
+
+| Time | Event |
+|---|---|
+| 11:09–11:12 | Preflight runs; first FAIL (`hf cli` missing) resolved by installing `huggingface_hub` 2.7.0 (`~/.local/bin/hf`, not on default PATH). Final state: both nodes healthy, drivers 580.173.02 matched, both RoCE rails ACTIVE 200G, >3 TB free per node. |
+| ~11:15 | Kit cloned on head @ `c7f2b851`; `scripts/local.sh` written from this folder's `config/local.sh` (mode 600, pinned revision). |
+| ~11:19 | `DRY_RUN=1 ./start.sh` passed (0 warnings; see `results/dryrun.log`). Download started via `~/dsv41-download.sh` (xet off, 2 workers, 1.5 GB systemd scope, guard pauses when MemAvailable < 4 GiB for 30 s; resumable). |
+| 22:24 | Hand-off note written (README "Hand-off" section). Download at 39/414 GB. |
+| ~22:35 | **Checkpoint download COMPLETE** (64/64 files, ~35 min wall, ~203 GB in `~/.cache/hf-dsv41`). |
+| ~22:35 | **Engram download FAILED** — see next section. |
+
+## Finding: engram shards need xet (the one open item)
+
+`~/dsv41-download.sh` sets `HF_HUB_DISABLE_XET=1` (deliberate: xet had driven head
+MemAvailable to 2.2 GiB while V4 served). The engram step downloads shards
+47/48 of the base checkpoint (~101.5 GB each) — over the 5 GB regular-download cap —
+so huggingface_hub 2.7.0 refused: *"file is too large … install hf_xet"*.
+
+`hf_xet` 1.8.2 **is already installed** on the head (user pip). Fix: re-run the script
+with xet enabled (keep the memory guard). If the guard trips or xet OOMs while V4 runs,
+fall back to doing this step after V4 stops (more headroom, ~35 min extra at cutover).
+The worker gets the engram via the head's NFS export, so the head download suffices.
+
+## Lessons / risks observed
+
+- **Memory is the binding constraint everywhere.** V4 serving leaves ~7–9 GiB free per
+  node; the kit needs ≥112 GiB free; the image build needs that too. Nothing large runs
+  on the Sparks at cutover except the engine.
+- **Unauthenticated HF downloads** are slower and rate-limited; set `HF_TOKEN` if it
+  recurs (warning in the log).
+- **EXL3 2.9 bpw is experimental** — no published coding-quality numbers for this pack
+  (the tonyd2wild run gives capability evals: 97.1/69-scenario, but not a coding
+  benchmark per se). First real coding task after cutover is the quality gate.
+- **Clock ceilings must match** on both nodes (`nvidia-smi -lgc 0,2200`); preflight
+  checks `clocks.max.graphics` equality (both 3003 MHz today).
+- **Thinking output must reach Codex through the relay** — verify in the smoke test.
+- The kit moved on from engine ref `629c524` to `fbbc9713`; the local pin is `c7f2b851`.
+  Do not `git pull` the kit without re-running preflight + dry run.
+
+## References
+
+- Kit: https://github.com/MiaAI-Lab/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks @ `c7f2b851`
+- Reference run (evidence base): https://github.com/tonyd2wild/DeepSeek-V4.1-Flash-TP2-and-TP4-DGX-Sparks
+  `runs/2026-10-18-1017-tensorfold-tp2/README.md`
+- Weights: https://huggingface.co/Mia-AiLab/DeepSeek-V4.1-Flash-1017-EXL3-EAQ-v1-2.9-bpw @ `45ee5d0f`
+- Engram tables: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017 @ `1bae0e10` (shards 47/48)
+- Quant candidates compared: `unsloth/DeepSeek-V4.1-Flash-1017-GGUF`,
+  `ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF` (+ Coder variant)

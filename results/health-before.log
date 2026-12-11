@@ -1,0 +1,40 @@
+DSPARK HEALTH CHECK   2026-12-11T11:10:11Z   host=spark-de8b
+
+PASS  head docker daemon         reachable
+PASS  worker ssh + daemon        reachable
+PASS  accepted kernel source     operator file, value=6.17.0-1032-nvidia
+PASS  head container             running/healthy/false/0/no/sha256:3430d6614a8e2925f34d059af6caf05aff42387326db4d05639a60f10f2654d8
+PASS  worker container           running/healthy/false/0/no/sha256:3430d6614a8e2925f34d059af6caf05aff42387326db4d05639a60f10f2654d8
+PASS  head running               running
+PASS  head healthcheck           healthy
+PASS  head not OOM-killed        false
+PASS  head restart count         0
+PASS  head restart policy        no
+PASS  head image pin             matches
+PASS  worker running             running
+PASS  worker healthcheck         healthy
+PASS  worker not OOM-killed      false
+PASS  worker restart count       0
+PASS  worker restart policy      no
+PASS  worker image pin           matches
+PASS  head listener              loopback only
+PASS  worker listener            absent
+PASS  env file mode              600
+PASS  api key line               exactly one, well-formed
+PASS  optional hotfix flags      all disabled
+PASS  recipe pin                 8494a492ad02
+PASS  recipe worktree            clean
+PASS  head kernel                6.17.0-1032-nvidia
+PASS  worker kernel              6.17.0-1032-nvidia
+PASS  head disk space            12% used
+PASS  worker disk space          7% used
+INFO  head uptime                up 4 weeks, 5 days, 27 minutes
+PASS  health endpoint            200 (liveness only)
+PASS  generation probe           5s, events=31 deltas=2, completed
+PASS  head log (30m)             no error signatures
+PASS  worker log (30m)           no error signatures
+PASS  evidence secret scan       0 files
+
+VERDICT=HEALTHY
+ACTION=None. Cluster is serving normally.
+EVIDENCE=none (clean run, not retained)

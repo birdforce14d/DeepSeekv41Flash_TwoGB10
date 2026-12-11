@@ -1,0 +1,9 @@
+V4.1 FLASH PREFLIGHT  2026-12-11T11:10:31Z
+
+PASS  ssh 192.168.1.21             reachable
+PASS  ssh 192.168.1.22             reachable
+FAIL  driver match                 ? vs ?
+INFO  gpu clock match              differ: ? vs ? (kit wants equal ceilings)
+
+FAILURES=1
+PRECONDITIONS=fail
