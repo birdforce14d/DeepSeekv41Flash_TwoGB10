@@ -51,6 +51,8 @@ serving model behind Codex, DSH, and any agent work on the Sparks.
 | ~22:35 | **Engram download FAILED** — see next section. |
 | 23:14–23:45 | Engram re-run with xet on the head (Owen, manually): 102 GB at ~73 MB/s, reported "complete" — but see the next finding. |
 | 23:47 | **Cache-layout bug found and fix started**: shard 47 missing. Re-download of both shards into `HF_CACHE/hub` running (`~/dsv41-engram-fix.log`, ends `ENGRAM-HUB-DONE`). |
+| 00:10 | Mac host crashed (Spark unaffected — download ran head-side via nohup; both shards survived at ~71%). |
+| 00:29 | **Engram fix COMPLETE rc=0**: both shards in `HF_CACHE/hub`, shard 47 sha256 `76a05106…` verified. Stray wrong-path dirs (~95 GB) removed; cache = 393 GiB clean (`hub/` + `xet/`). Head disk 2.7 TB free. |
 
 ## Finding 1: engram shards need xet (resolved)
 
