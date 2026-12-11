@@ -7,11 +7,11 @@ SSH identity: `~/.ssh/dgx_spark_ed25519`, user `owendai`.
 
 | Piece | Where | How to check |
 |---|---|---|
-| TensorFold engine (V4.1) | head `spark-de8b` (192.168.1.21), containers `dsv41-1017-exl3-tf` rank 0 + rank 1 on worker | `docker ps`, `:8888` loopback |
-| Memguard watchdog | head, kit-managed | memguard log |
+| TensorFold engine (V4.1) | head `spark-de8b` (192.168.1.21), containers `dsv41-1017-exl3-tf` rank 0 + rank 1 on worker; **supervised by systemd user unit `dsv41-tensorfold.service`** (enabled, lingering) | `systemctl --user status dsv41-tensorfold`, `docker ps`, `:8888` loopback |
+| Memguard watchdog | head, kit-managed (runs under the unit) | memguard log |
 | V4 rollback stack | both nodes, `localllm-deepseek-pair.service` (disabled until re-enabled) | `~/bin/dspark-health` |
-| codex-relay | Mac, `127.0.0.1:18888` (started by `scripts/codex-v41.sh`) | `lsof -iTCP:18888` |
-| SSH tunnel | Mac, `127.0.0.1:18890` → head :8888 | same script |
+| codex-relay + SSH tunnel | Mac, launchd agent **`com.qingdai.dsv41-relay`** (RunAtLoad+KeepAlive) runs `~/.local/bin/dsv41-relay.sh` (copy of `scripts/codex-v41.sh`) → :18888 relay, :18890 tunnel | `launchctl print gui/$(id -u)/com.qingdai.dsv41-relay`, log `~/.local/state/dsv41-relay.log` |
+| Old V4 tunnel agent | Mac, `com.qingdai.spark-tunnel` — **disabled** (plist kept for rollback) | `launchctl print-disabled` |
 | DSH | Mac, provider `spark` → relay | DSH GUI |
 
 **Never both engines at once:** V4.1 needs ≥112 GiB free per node; V4 holds ~80 GiB.
@@ -31,21 +31,47 @@ Generation probe (through the relay on the Mac, after `scripts/codex-v41.sh` is 
 curl -s http://127.0.0.1:18888/v1/models | head -c 200   # expect DeepSeek-V4.1-Flash-1017
 ```
 
-## Restart after a Spark reboot
+## Reboot / crash / update persistence (installed 2026-12-12 02:25 AEDT)
 
-Boot persistence for V4.1 is **not** installed yet (V4's unit was disabled at cutover).
-To bring V4.1 back after a reboot, on the head:
+**Nothing to re-establish by hand after a reboot** — the chain self-heals on both machines:
+
+| Boot event | What comes back automatically |
+|---|---|
+| Spark reboot / update | `nfs-kernel-server` + `docker` (system, enabled) → head user manager (lingering=yes) → `dsv41-tensorfold.service` (enabled): waits for docker + worker via `wait-peer.sh` (≤20 min), then `start.sh` (PREPARE=0), then restarts on failure every 60 s (max 3 per 30 min) |
+| Worker reboot | nothing local needed — the head's unit + `wait-peer.sh` cover it; rank 1 is started by the head over SSH |
+| Mac reboot / update | launchd agent `com.qingdai.dsv41-relay` (RunAtLoad + KeepAlive) re-establishes tunnel + relay |
+| Crash of any single piece | systemd `Restart=on-failure` (engine); launchd `KeepAlive` (relay/tunnel) |
+
+Manual controls (head, over SSH):
+```bash
+systemctl --user status dsv41-tensorfold.service     # supervise state
+journalctl --user -u dsv41-tensorfold.service -f     # logs
+systemctl --user stop dsv41-tensorfold.service       # stop (suppresses auto-restart)
+systemctl --user reset-failed dsv41-tensorfold.service && systemctl --user start dsv41-tensorfold.service
+```
+The unit runs `FOREGROUND=1 PREPARE=0` from the kit checkout (`~/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks`);
+do **not** also run `./start.sh` manually while it is enabled. Kit updates: `systemctl --user stop`,
+update + prepare interactively, stop the manual server, `systemctl --user start` again.
+
+Mac relay agent log: `~/.local/state/dsv41-relay.log`. The agent runs a **copy** of
+`scripts/codex-v41.sh` at `~/.local/bin/dsv41-relay.sh` (launchd lacks Desktop/Documents
+access, so the runtime copy lives in `~/.local`); after editing the repo script:
+```bash
+cp scripts/codex-v41.sh ~/.local/bin/dsv41-relay.sh
+```
+
+## Restart after a Spark reboot (legacy note — superseded by the table above)
+
+Before 2026-12-12 the engine came up only by hand (`./start.sh`). It is now the
+systemd user unit; keep this as fallback if the unit is ever disabled:
 ```bash
 cd ~/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks && export PATH=$HOME/.local/bin:$PATH && ./start.sh
 ```
-(Engine image and rank caches persist on disk; start.sh is idempotent.)
-If you want boot persistence for V4.1, add a systemd unit mirroring
-`localllm-deepseek-pair.service` — decide after a week of uptime evidence.
 
-## Restart on the Mac side
+## Restart on the Mac side (legacy note — superseded by the launchd agent)
 
 ```bash
-./scripts/codex-v41.sh        # refuses to start if 18888/18890 already held; Ctrl-C stops both
+./scripts/codex-v41.sh        # manual fallback; agent already holds 18888/18890 after boot
 ```
 Codex itself: `codex --profile dsv41` (config `~/.codex/dsv41.config.toml`).
 
