@@ -84,7 +84,19 @@ Head ~505 GB + ~25 GB image; worker ~310 GB + image. `preflight.sh` checks this.
 
 ## Hand-off (updated 2026-12-12 00:35 AEDT)
 
-### Current state
+### Current state (updated 2026-12-12 01:55 AEDT) — **V4.1 IS LIVE**
+- **Cutover done.** V4 stopped + persistence disabled; engine `dsv41-1017-exl3-tf`
+  serving `DeepSeek-V4.1-Flash-1017` on head :8888 (keyed, `API_KEY=1`), load 32.1 s,
+  memory after load 8.3 GiB head / 9.6 GiB worker, memguard floor 2.5 GiB.
+- **validate.py: all passed** (text, thinking, tool call, tool result, image,
+  long prompt 21,875 tokens in 11.0 s ≈ 2,000 tok/s prefill, concurrent == solo 8/8).
+  Note: validate.py sends no key, so it ran against a temporary `API_KEY=0` restart;
+  key is back on and verified (keyed `/v1/models` + toolcheck OK).
+- NFS export active with `all_squash,anonuid=1000,anongid=1000`; worker reads
+  checkpoint/kit/engram over NFS; both weight files (106 GB/rank) built.
+- Remaining: Mac Codex bridge (step 4) and DSH test (step 5).
+
+### Prior state (2026-12-12 00:35)
 - **Downloads COMPLETE on head.** Checkpoint: 64/64 files (196 GiB). Engram tables:
   both shards 47/48 verified (sha256 `76a05106…` / `9dc51433…`) in
   `~/.cache/hf-dsv41/hub/models--deepseek-ai--DeepSeek-V4.1-Flash-1017/snapshots/1bae0e10…`.
@@ -100,23 +112,11 @@ Head ~505 GB + ~25 GB image; worker ~310 GB + image. `preflight.sh` checks this.
 - Repo: https://github.com/birdforce14d/DeepSeekv41Flash_TwoGB10 (main, synced).
 - Mac host crashed 2026-12-12 ~00:10 AEDT; head unaffected (download ran on head via nohup).
 
-### Next steps (all remaining work; reviewed against live state 2026-12-12 00:40 AEDT)
-1. [HUMAN, sudo, head] NFS export (worker can't traverse `~` / `~/.cache` — hence the
-   squash options) :
-   `sudo apt install -y nfs-kernel-server`;
-   `echo "/home/owendai/.cache/hf-dsv41 10.100.24.1(ro,no_subtree_check,all_squash,anonuid=1000,anongid=1000)" | sudo tee -a /etc/exports`;
-   `sudo exportfs -ra && sudo exportfs -v`.
-2. [HUMAN go-ahead] Stop + disable V4:
-   `sudo systemctl stop localllm-deepseek-pair.service && sudo systemctl disable localllm-deepseek-pair.service`;
-   confirm container absent on both ranks and :8888 clear.
-3. Start the engine **with the key off first** — `validate.py` sends no API key, so it
-   would 401 against a keyed server. In `scripts/local.sh` set `API_KEY=0`, then:
-   `cd ~/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks && export PATH=$HOME/.local/bin:$PATH && ./start.sh`
-   (image build + worker copies via NFS; require "is now LIVE! on port 8888").
-   Validate: `python3 tools/validate.py http://127.0.0.1:8888 --model DeepSeek-V4.1-Flash-1017`
-   and `API_URL=http://127.0.0.1:8888 python3 tools/toolcheck.py`.
-   Then set `API_KEY=1` in `scripts/local.sh` and `./stop.sh && ./start.sh` again
-   (the key file `~/.local/state/dsv41-tensorfold/api-key` is generated on first start; never print it).
+### Next steps (remaining work; reviewed against live state 2026-12-12 00:40 AEDT)
+1. ~~[HUMAN, sudo, head] NFS export~~ **DONE 01:00** (all_squash line active, worker sees it).
+2. ~~Stop + disable V4~~ **DONE 01:00** (`inactive`).
+3. ~~Start engine + validate~~ **DONE 01:50** — LIVE, validate.py all passed
+   (keyless pass), key back on, toolcheck OK. See "Current state" above.
 4. Mac — Codex bridge (after the server is up; the key file only exists then):
    close the old V4 tunnel that holds port 18888 (ssh pid from `lsof -nP -iTCP:18888 -sTCP:LISTEN`),
    `brew install pipx && pipx install codex-relay` (plain `pip install` is blocked by PEP 668),
