@@ -84,7 +84,7 @@ Head ~505 GB + ~25 GB image; worker ~310 GB + image. `preflight.sh` checks this.
 
 ## Hand-off (updated 2026-12-12 00:35 AEDT)
 
-### Current state (updated 2026-12-12 01:55 AEDT) — **V4.1 IS LIVE**
+### Current state (updated 2026-12-12 02:15 AEDT) — **V4.1 LIVE, Codex bridge PASSED, DSH renamed**
 - **Cutover done.** V4 stopped + persistence disabled; engine `dsv41-1017-exl3-tf`
   serving `DeepSeek-V4.1-Flash-1017` on head :8888 (keyed, `API_KEY=1`), load 32.1 s,
   memory after load 8.3 GiB head / 9.6 GiB worker, memguard floor 2.5 GiB.
@@ -92,9 +92,13 @@ Head ~505 GB + ~25 GB image; worker ~310 GB + image. `preflight.sh` checks this.
   long prompt 21,875 tokens in 11.0 s ≈ 2,000 tok/s prefill, concurrent == solo 8/8).
   Note: validate.py sends no key, so it ran against a temporary `API_KEY=0` restart;
   key is back on and verified (keyed `/v1/models` + toolcheck OK).
-- NFS export active with `all_squash,anonuid=1000,anongid=1000`; worker reads
-  checkpoint/kit/engram over NFS; both weight files (106 GB/rank) built.
-- Remaining: Mac Codex bridge (step 4) and DSH test (step 5).
+- **Codex smoke test PASSED 02:13**: status bar DeepSeek-V4.1-Flash-1017 (reasoning low);
+  file-write + shell-run tool calls and the reasoning answer all correct through
+  relay → tunnel → TP2 in 1m27s. **The main-force deployment path is live end to end.**
+- **DSH `spark` provider renamed** to `DeepSeek-V4.1-Flash-1017` (maxTokens 32768).
+  Correction 7 verified empirically: `DSPARK_API_KEY` is empty and the relay accepts
+  keyless Responses calls — **no key change was needed**. Remaining: switch this
+  GUI's model selector to the new entry and confirm a reply.
 
 ### Prior state (2026-12-12 00:35)
 - **Downloads COMPLETE on head.** Checkpoint: 64/64 files (196 GiB). Engram tables:
