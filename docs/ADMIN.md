@@ -69,7 +69,8 @@ Codex itself: `codex --profile dsv41` (config `~/.codex/dsv41.config.toml`).
 | Guard stops download | MemAvailable <4 GiB for 30 s | re-run `~/dsv41-download.sh`; it resumes |
 | Relay 401 | key mismatch | re-store TensorFold key: `security add-generic-password -a "$USER" -s localllm-dsv41-api-key -w` |
 | `validate.py` all 401 | validate.py sends no API key | it must run against an `API_KEY=0` server (or use toolcheck + curl with the key) — see DEPLOY.md step 7 |
-| `codex-v41.sh` refuses to start | old V4 tunnel holds :18888 | `lsof -nP -iTCP:18888 -sTCP:LISTEN`, kill that ssh pid, re-run |
+| `codex-v41.sh` refuses to start | old V4 tunnel holds :18888 | The V4 tunnel is a **launchd agent** `com.qingdai.spark-tunnel` that respawns on kill — `launchctl bootout gui/$(id -u)/com.qingdai.spark-tunnel` (disabled 2026-12-12 02:03; re-enable for rollback) |
+| Relay warns `upstream models: 401` | Keychain key wrong/truncated | Re-copy from head: `ssh …head 'cat ~/.local/state/dsv41-tensorfold/api-key' \| pbcopy`, then `security add-generic-password -U -a "$USER" -s localllm-dsv41-api-key -w "<key>"` and restart codex-v41.sh (the key is read at relay start) |
 | Codex connects but no tools/reasoning | relay dropping fields | check relay version (`pip install -U codex-relay`); verify thinking in smoke test |
 | Worker container missing | NFS mount or fabric issue | check `exportfs -v` on head, `showmount -e 10.100.24.2` on worker |
 | Slow prefill / timeouts | clock ceilings diverged | `nvidia-smi -lgc 0,2200` on both; preflight compares max clocks |
@@ -81,7 +82,9 @@ ssh -i ~/.ssh/dgx_spark_ed25519 owendai@192.168.1.21 \
   'cd ~/DeepSeek-v4.1-Flash-1017-2x-DGX-Sparks && ./stop.sh'
 ssh -i ~/.ssh/dgx_spark_ed25519 owendai@192.168.1.21 \
   'sudo systemctl enable --now localllm-deepseek-pair.service'
-# Mac: close the V4.1 tunnel/relay, reopen the V4 tunnel on 18888
+# Mac: stop codex-v41.sh, then restore the V4 tunnel agent:
+#   launchctl enable gui/$(id -u)/com.qingdai.spark-tunnel
+#   launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.qingdai.spark-tunnel.plist
 ~/bin/dspark-health      # expect VERDICT=HEALTHY
 ```
 Then restore the DSH `spark` provider entry to `deepseek-v4-flash-vision-exp`

@@ -128,11 +128,14 @@ not send keys (hence the API_KEY=0 first pass). Never print the key.
 
 ### 8. Mac side (Codex + DSH) — after the server is up
 ```bash
-# close the old V4 tunnel holding port 18888 first:
-lsof -nP -iTCP:18888 -sTCP:LISTEN          # then kill that ssh pid
+# free port 18888: the V4 tunnel is a launchd agent that respawns on kill —
+launchctl bootout gui/$(id -u)/com.qingdai.spark-tunnel
+launchctl disable  gui/$(id -u)/com.qingdai.spark-tunnel   # re-enable for rollback
 brew install pipx && pipx install codex-relay   # plain pip install hits PEP 668
-# copy the key from the head, then store it:
-security add-generic-password -a "$USER" -s localllm-dsv41-api-key -w
+# store the key (pipe from the head; verify length — a truncated paste gives a 401):
+ssh owendai@192.168.1.21 'cat ~/.local/state/dsv41-tensorfold/api-key' | pbcopy
+security add-generic-password -U -a "$USER" -s localllm-dsv41-api-key -w "$(pbpaste)"
+security find-generic-password -a "$USER" -s localllm-dsv41-api-key -w | wc -c   # expect 50
 ./scripts/codex-v41.sh                       # tunnel :18890 + relay :18888, leave attached
 cp config/codex-dsv41.config.toml.example ~/.codex/dsv41.config.toml   # from this folder
 codex --profile dsv41                        # smoke-test in a scratch repo

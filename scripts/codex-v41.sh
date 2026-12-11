@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mac side: tunnel to the TensorFold chat API and run codex-relay so Codex (wire_api="responses")
 # keeps using http://127.0.0.1:18888/v1. Leave attached; Ctrl-C stops both.
-# Needs: pip install codex-relay ; the V4.1 key stored once in Keychain:
+# Needs: pipx install codex-relay ; the V4.1 key stored once in Keychain:
 #   security add-generic-password -a "$USER" -s localllm-dsv41-api-key -w   (type the key at the prompt)
 set -euo pipefail
 identity_file="${DGX_IDENTITY_FILE:-$HOME/.ssh/dgx_spark_ed25519}"
@@ -14,7 +14,7 @@ for p in "$tunnel_port" "$relay_port"; do
     echo "Port $p already has a listener (old V4 tunnel?). Stop it first; not starting a duplicate." >&2; exit 1
   fi
 done
-command -v codex-relay >/dev/null || { echo "codex-relay not installed: pip install codex-relay" >&2; exit 1; }
+command -v codex-relay >/dev/null || { echo "codex-relay not installed: pipx install codex-relay" >&2; exit 1; }
 
 ssh -N -i "$identity_file" -o IdentitiesOnly=yes -o BatchMode=yes -o ExitOnForwardFailure=yes \
   -L "127.0.0.1:$tunnel_port:127.0.0.1:8888" "$user@$head" &

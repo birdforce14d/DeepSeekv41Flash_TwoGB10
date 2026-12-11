@@ -120,8 +120,9 @@ Head ~505 GB + ~25 GB image; worker ~310 GB + image. `preflight.sh` checks this.
 4. Mac — Codex bridge (after the server is up; the key file only exists then):
    close the old V4 tunnel that holds port 18888 (ssh pid from `lsof -nP -iTCP:18888 -sTCP:LISTEN`),
    `brew install pipx && pipx install codex-relay` (plain `pip install` is blocked by PEP 668),
-   `security add-generic-password -a "$USER" -s localllm-dsv41-api-key -w` with the key copied
-   from the head's `~/.local/state/dsv41-tensorfold/api-key`,
+   `security add-generic-password -U -a "$USER" -s localllm-dsv41-api-key -w "<key>"` with the key
+   copied from the head's `~/.local/state/dsv41-tensorfold/api-key`
+   (pipe via pbcopy/pbpaste; a truncated paste gave a 9-char key → relay 401, fixed 02:05 AEDT),
    `cp config/codex-dsv41.config.toml.example ~/.codex/dsv41.config.toml` (from this folder),
    `./scripts/codex-v41.sh`, then `codex --profile dsv41` smoke test (tool calls + reasoning through the relay).
 5. DSH: test the `spark` provider against the relay **before** changing anything — the relay
