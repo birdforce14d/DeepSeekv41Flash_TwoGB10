@@ -49,18 +49,28 @@ serving model behind Codex, DSH, and any agent work on the Sparks.
 | 22:24 | Hand-off note written (README "Hand-off" section). Download at 39/414 GB. |
 | ~22:35 | **Checkpoint download COMPLETE** (64/64 files, ~35 min wall, ~203 GB in `~/.cache/hf-dsv41`). |
 | ~22:35 | **Engram download FAILED** — see next section. |
+| 23:14–23:45 | Engram re-run with xet on the head (Owen, manually): 102 GB at ~73 MB/s, reported "complete" — but see the next finding. |
+| 23:47 | **Cache-layout bug found and fix started**: shard 47 missing. Re-download of both shards into `HF_CACHE/hub` running (`~/dsv41-engram-fix.log`, ends `ENGRAM-HUB-DONE`). |
 
-## Finding: engram shards need xet (the one open item)
+## Finding 1: engram shards need xet (resolved)
 
 `~/dsv41-download.sh` sets `HF_HUB_DISABLE_XET=1` (deliberate: xet had driven head
 MemAvailable to 2.2 GiB while V4 served). The engram step downloads shards
 47/48 of the base checkpoint (~101.5 GB each) — over the 5 GB regular-download cap —
 so huggingface_hub 2.7.0 refused: *"file is too large … install hf_xet"*.
+`hf_xet` 1.8.2 was already installed on the head; re-running with xet on fixed the
+transfer itself (102 GB in ~30 min, guard never tripped — V4's ~9 GiB free was enough).
 
-`hf_xet` 1.8.2 **is already installed** on the head (user pip). Fix: re-run the script
-with xet enabled (keep the memory guard). If the guard trips or xet OOMs while V4 runs,
-fall back to doing this step after V4 stops (more headroom, ~35 min extra at cutover).
-The worker gets the engram via the head's NFS export, so the head download suffices.
+## Finding 2: `--cache-dir` must be `$HF_CACHE/hub`, not `$HF_CACHE` (resolved 23:47)
+
+The manual re-run used `--cache-dir /home/owendai/.cache/hf-dsv41` (no `/hub`).
+The kit's `prepare.sh` downloads the engram with `--cache-dir "$HF_CACHE/hub"` and
+verifies both shards by sha256 there (`76a05106…` shard 47, `9dc51433…` shard 48).
+The stray top-level cache got **only shard 48**; shard 47 never landed, and the
+snapshot had a dangling link. Fix: re-download both shards with
+`--cache-dir /home/owendai/.cache/hf-dsv41/hub` (shared-blob dedup makes shard 48
+instant). **Rule: every `hf download` in this setup uses `$HF_CACHE/hub` as
+`--cache-dir`** — the hand-off script already does; the manual retry must too.
 
 ## Lessons / risks observed
 

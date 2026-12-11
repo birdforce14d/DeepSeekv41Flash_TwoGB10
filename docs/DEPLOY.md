@@ -66,18 +66,23 @@ MAX_TOKENS 32768.
 bash ~/dsv41-download.sh          # checkpoint step: no xet, 1.5 GB cgroup, MemAvailable guard
 ```
 Checkpoint (~203 GB): 64 files, no xet needed. **Engram step (shards 47/48, ~101.5 GB
-each) needs xet** — re-run just that step with xet enabled (hf_xet 1.8.2 is installed):
+each) needs xet** — re-run just that step with xet enabled (hf_xet 1.8.2 is installed).
+**Use `$HF_CACHE/hub` as `--cache-dir`** (the kit verifies both shards by sha256 there;
+a bare `$HF_CACHE` writes a stray layout and drops shard 47 — see ENGINEERING-NOTE
+Finding 2):
 ```bash
 export PATH=$HOME/.local/bin:$PATH HF_HOME=/home/owendai/.cache/hf-dsv41
 systemd-run --user --scope --quiet -p MemoryMax=1536M -p MemorySwapMax=0 \
   hf download deepseek-ai/DeepSeek-V4.1-Flash-1017 \
   --revision 1bae0e1088993b9b82de08f59de5be5a34e42170 \
-  --include model-00047-of-00048.safetensors model-00048-of-00048.safetensors \
-            model.safetensors.index.json config.json \
-  --cache-dir /home/owendai/.cache/hf-dsv41 --max-workers 2
+  model-00047-of-00048.safetensors model-00048-of-00048.safetensors \
+  model.safetensors.index.json config.json \
+  --cache-dir /home/owendai/.cache/hf-dsv41/hub --max-workers 2
 ```
 (If the memory guard trips while V4 serves, do this step after V4 stops instead.)
 Log: `~/dsv41-download.log`, ends with `DONE` or `GUARD`.
+Verify after: `ls ~/.cache/hf-dsv41/hub/models--deepseek-ai--DeepSeek-V4.1-Flash-1017/snapshots/1bae0e10*/`
+must show **both** `model-00047-*` and `model-00048-*` as non-dangling symlinks.
 
 ### 4. NFS export to the worker (head, sudo, before cutover)
 ```bash
