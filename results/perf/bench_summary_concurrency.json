@@ -1,0 +1,112 @@
+{
+  "started": "2026-12-12T02:36:36+1100",
+  "phases": [
+    "concurrency"
+  ],
+  "mem_before": {
+    "head_gib": 7.66,
+    "worker_gib": 8.96,
+    "tag": "before"
+  },
+  "concurrency": {
+    "1": {
+      "phase": "concurrency",
+      "n": 1,
+      "per_stream_tps": [
+        73.31
+      ],
+      "mean_per_stream_tps": 73.31,
+      "sum_per_stream_tps": 73.31,
+      "agg_wall_tps": 69.44,
+      "wall_s": 3.687,
+      "ttft_s": [
+        0.2071
+      ],
+      "mean_ttft_s": 0.207,
+      "tokens": [
+        256
+      ],
+      "ts": 1797003401.121641
+    },
+    "2": {
+      "phase": "concurrency",
+      "n": 2,
+      "per_stream_tps": [
+        55.05,
+        39.58
+      ],
+      "mean_per_stream_tps": 47.31,
+      "sum_per_stream_tps": 94.63,
+      "agg_wall_tps": 77.2,
+      "wall_s": 6.632,
+      "ttft_s": [
+        0.3836,
+        0.1877
+      ],
+      "mean_ttft_s": 0.286,
+      "tokens": [
+        256,
+        256
+      ],
+      "ts": 1797003407.754555
+    },
+    "3": {
+      "phase": "concurrency",
+      "n": 3,
+      "per_stream_tps": [
+        39.22,
+        31.29,
+        39.73
+      ],
+      "mean_per_stream_tps": 36.75,
+      "sum_per_stream_tps": 110.24,
+      "agg_wall_tps": 92.15,
+      "wall_s": 8.335,
+      "ttft_s": [
+        0.6112,
+        0.1831,
+        0.4143
+      ],
+      "mean_ttft_s": 0.403,
+      "tokens": [
+        256,
+        256,
+        256
+      ],
+      "ts": 1797003416.089707
+    },
+    "4": {
+      "phase": "concurrency",
+      "n": 4,
+      "per_stream_tps": [
+        34.68,
+        27.13,
+        34.39,
+        28.94
+      ],
+      "mean_per_stream_tps": 31.29,
+      "sum_per_stream_tps": 125.14,
+      "agg_wall_tps": 104.62,
+      "wall_s": 9.788,
+      "ttft_s": [
+        0.1953,
+        0.3883,
+        0.6086,
+        0.795
+      ],
+      "mean_ttft_s": 0.497,
+      "tokens": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "ts": 1797003425.8785348
+    }
+  },
+  "mem_after": {
+    "head_gib": 7.57,
+    "worker_gib": 8.85,
+    "tag": "after"
+  }
+}

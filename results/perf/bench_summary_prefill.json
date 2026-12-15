@@ -1,0 +1,78 @@
+{
+  "started": "2026-12-12T02:35:13+1100",
+  "phases": [
+    "prefill"
+  ],
+  "mem_before": {
+    "head_gib": 7.74,
+    "worker_gib": 9.06,
+    "tag": "before"
+  },
+  "prefill": [
+    {
+      "ttft_s": 0.6195,
+      "e2e_s": 0.62,
+      "prompt_tokens": 1065,
+      "completion_tokens": 2,
+      "cached_tokens": 0,
+      "reasoning_tokens": 0,
+      "decode_tps": null,
+      "prefill_tps": 1719.1,
+      "finish": "stop",
+      "text_head": "OK",
+      "phase": "prefill",
+      "target": 1024,
+      "ts": 1797003316.154073
+    },
+    {
+      "ttft_s": 3.4373,
+      "e2e_s": 3.437,
+      "prompt_tokens": 8181,
+      "completion_tokens": 2,
+      "cached_tokens": 0,
+      "reasoning_tokens": 0,
+      "decode_tps": null,
+      "prefill_tps": 2380.0,
+      "finish": "stop",
+      "text_head": "OK",
+      "phase": "prefill",
+      "target": 8192,
+      "ts": 1797003320.2209122
+    },
+    {
+      "ttft_s": 13.4118,
+      "e2e_s": 13.412,
+      "prompt_tokens": 32667,
+      "completion_tokens": 2,
+      "cached_tokens": 0,
+      "reasoning_tokens": 0,
+      "decode_tps": null,
+      "prefill_tps": 2435.7,
+      "finish": "stop",
+      "text_head": "OK",
+      "phase": "prefill",
+      "target": 32768,
+      "ts": 1797003334.294461
+    },
+    {
+      "ttft_s": 56.7271,
+      "e2e_s": 56.727,
+      "prompt_tokens": 131119,
+      "completion_tokens": 2,
+      "cached_tokens": 0,
+      "reasoning_tokens": 0,
+      "decode_tps": null,
+      "prefill_tps": 2311.4,
+      "finish": "stop",
+      "text_head": "OK",
+      "phase": "prefill",
+      "target": 131072,
+      "ts": 1797003391.694608
+    }
+  ],
+  "mem_after": {
+    "head_gib": 7.65,
+    "worker_gib": 8.95,
+    "tag": "after"
+  }
+}

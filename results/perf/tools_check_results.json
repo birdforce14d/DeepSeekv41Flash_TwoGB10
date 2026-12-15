@@ -1,0 +1,88 @@
+{
+  "tool_calls": [
+    {
+      "prompt": "What's the weather like in Sydney right now?",
+      "finish": "tool_calls",
+      "n_calls": 1,
+      "secs": 1.09,
+      "tool": "get_weather",
+      "args": {
+        "city": "Sydney"
+      },
+      "json_ok": true,
+      "pass": true
+    },
+    {
+      "prompt": "Please run the tests in ./tests/unit and tell me if they pass.",
+      "finish": "tool_calls",
+      "n_calls": 1,
+      "secs": 0.87,
+      "tool": "run_tests",
+      "args": {
+        "path": "./tests/unit"
+      },
+      "json_ok": true,
+      "pass": true
+    },
+    {
+      "prompt": "Is it raining in Tokyo?",
+      "finish": "tool_calls",
+      "n_calls": 1,
+      "secs": 0.91,
+      "tool": "get_weather",
+      "args": {
+        "city": "Tokyo"
+      },
+      "json_ok": true,
+      "pass": true
+    },
+    {
+      "prompt": "Execute the test suite located at src/app/tests.",
+      "finish": "tool_calls",
+      "n_calls": 1,
+      "secs": 1.11,
+      "tool": "run_tests",
+      "args": {
+        "path": "src/app/tests"
+      },
+      "json_ok": true,
+      "pass": true
+    },
+    {
+      "prompt": "I'm flying to Paris tomorrow; check the current weather there.",
+      "finish": "tool_calls",
+      "n_calls": 1,
+      "secs": 1.03,
+      "tool": "get_weather",
+      "args": {
+        "city": "Paris"
+      },
+      "json_ok": true,
+      "pass": true
+    }
+  ],
+  "followup": {
+    "pass": true,
+    "finish": "stop",
+    "answer": "Melbourne is currently 17\u00b0C with light rain and winds at 22 km/h."
+  },
+  "responses_api": {
+    "pass": true,
+    "http": 200,
+    "first_event_s": 0.001,
+    "secs": 1.1,
+    "function_call": {
+      "name": "run_tests",
+      "arguments": "{\"path\":\"./pkg\"}"
+    },
+    "status": "completed",
+    "event_counts": {
+      "response.created": 1,
+      "response.output_item.added": 2,
+      "response.reasoning_summary_text.delta": 8,
+      "response.output_item.done": 2,
+      "response.function_call_arguments.delta": 1,
+      "response.completed": 1
+    }
+  }
+}

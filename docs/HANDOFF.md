@@ -1,4 +1,37 @@
-# Hand-off note — DeepSeek-V4.1-Flash on 2× DGX Spark (rev 2026-12-12 02:30 AEDT)
+# Hand-off note — DeepSeek-V4.1-Flash on 2× DGX Spark (rev 2026-12-15 18:20 AEDT)
+
+## Resume in Orca (start here)
+
+Work moves from the Claude projects thread to **Orca Desktop on the Mac mini**.
+Nothing on the Sparks was changed by the move; the deployment below is still the
+last verified state (verification run 2026-12-12 02:39 AEDT, see `results/perf/SUMMARY.md`).
+
+- **Repo:** `https://github.com/birdforce14d/DeepSeekv41Flash_TwoGB10` (public), branch `main`.
+  Local checkout: `~/Documents/Project/DeepSeek-v4.1-Flash`, already registered in Orca
+  as repo **DeepSeek-v4.1-Flash**. A second clone of the same repo lives at
+  `~/Projects/DeepSeekv41Flash_TwoGB10` (workspace-control enrolled copy); keep both on `main` = `origin/main`.
+- **Open it:** in Orca pick repo *DeepSeek-v4.1-Flash* and start a worktree/agent there.
+  From a shell: `orca open`, then `cd ~/Documents/Project/DeepSeek-v4.1-Flash && git pull --ff-only`.
+- **On a fresh machine:** `git clone https://github.com/birdforce14d/DeepSeekv41Flash_TwoGB10.git`
+  (authenticate with `gh auth login` + `gh auth setup-git`; never put a token in the remote URL),
+  then `orca repo add <path>`. The Mac-side runtime (launchd relay, Keychain key,
+  `~/.codex/dsv41.config.toml`, `~/.ssh/dgx_spark_ed25519`) is **not** in git; rebuild it from DEPLOY.md / ADMIN.md.
+- **First thing in the new session:** read this file, then run the ADMIN.md 30-second health check
+  (from the Mac: `curl -s http://127.0.0.1:18888/v1/models`). Treat anything not re-checked as UNKNOWN.
+
+### Open items (priority order)
+
+1. **Security (owner):** the local checkout's `origin` URL embeds a GitHub OAuth token in `.git/config`.
+   Revoke it on GitHub, then
+   `git remote set-url origin https://github.com/birdforce14d/DeepSeekv41Flash_TwoGB10.git` and `gh auth setup-git`.
+2. **DSH model selector (owner):** switch the GUI to `DeepSeek-V4.1-Flash-1017` and send one test message.
+3. **Decode gap:** single-stream decode 84.7 tok/s code / 60.0 prose vs reference 105.6 / 84.2
+   (−20 / −29 %); prefill +8–13 %; quality gate passed (10/10 mini-HumanEval, 5/5 tool calls,
+   Responses API via relay OK). Cause not yet found; next investigation.
+4. **Config tidy-up:** DSH agent uses reasoning effort `medium`, Codex `low`; DSH
+   `apiKeyEnv: DSPARK_API_KEY` is a V4 leftover with no effect behind the relay.
+5. **Persistence proof:** reboot one Spark once and confirm the endpoint returns by itself (~10 min).
+6. Memory figures below are from load time; on 2026-12-12 free memory was 7.8 GiB head / 9.1 GiB worker.
 
 **Status: LIVE end to end, fully persistent.** The module is the main-force deployment
 agent (building software, testing, design). DSH → codex-relay → SSH tunnel → TensorFold
